@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "essensverkauf.items.v1";
+  const ORDER_KEY = "essensverkauf.order.v1";
 
   const itemListEl = document.getElementById("item-list");
   const itemTemplate = document.getElementById("item-template");
@@ -11,9 +12,39 @@
   const resetBtn = document.getElementById("reset-btn");
   const totalCountEl = document.getElementById("total-count");
   const totalRevenueEl = document.getElementById("total-revenue");
+  const orderBarEl = document.getElementById("order-bar");
+  const orderLinesEl = document.getElementById("order-lines");
+  const orderTotalEl = document.getElementById("order-total");
+  const orderPayBtn = document.getElementById("order-pay");
+  const orderClearBtn = document.getElementById("order-clear");
+  const payDialog = document.getElementById("pay-dialog");
+  const payDueEl = document.getElementById("pay-due");
+  const payQuickEl = document.getElementById("pay-quick");
+  const payGivenInput = document.getElementById("pay-given");
+  const payChangeEl = document.getElementById("pay-change");
 
   /** @type {{id: string, name: string, price: number, count: number}[]} */
   let items = loadItems();
+
+  /**
+   * Was der aktuelle Kunde bisher bekommen hat: Artikel-ID → Stückzahl.
+   * Wird mitgespeichert, damit ein Neuladen mitten im Kassieren nichts verliert.
+   * @type {Record<string, number>}
+   */
+  let order = loadOrder();
+
+  function loadOrder() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(ORDER_KEY) || "{}");
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveOrder() {
+    localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+  }
 
   function loadItems() {
     try {
@@ -85,6 +116,95 @@
     }
     totalCountEl.textContent = String(totalCount);
     totalRevenueEl.textContent = formatEuro(totalRevenue);
+    updateOrderBar();
+  }
+
+  /** Bestellpositionen mit aktuellem Preis; entfernte Artikel fallen heraus. */
+  function orderLines() {
+    const lines = [];
+    for (const item of items) {
+      const quantity = order[item.id] || 0;
+      if (quantity > 0) lines.push({ item, quantity });
+    }
+    return lines;
+  }
+
+  function orderTotal() {
+    return orderLines().reduce((sum, l) => sum + l.item.price * l.quantity, 0);
+  }
+
+  function updateOrderBar() {
+    const lines = orderLines();
+    orderBarEl.hidden = lines.length === 0;
+    document.body.classList.toggle("has-order", lines.length > 0);
+    orderLinesEl.textContent = lines.map((l) => `${l.quantity}× ${l.item.name}`).join(", ");
+    orderTotalEl.textContent = formatEuro(orderTotal());
+  }
+
+  function clearOrder() {
+    order = {};
+    saveOrder();
+    updateOrderBar();
+  }
+
+  /**
+   * Typische Beträge, die ein Kunde hinlegt: passend, aufgerundet auf den
+   * nächsten Euro, auf 5 und 10 €, sowie die gängigen Scheine darüber.
+   */
+  function suggestedPayments(due) {
+    const cents = Math.round(due * 100);
+    const candidates = [
+      cents,
+      Math.ceil(cents / 100) * 100,
+      Math.ceil(cents / 500) * 500,
+      Math.ceil(cents / 1000) * 1000,
+      2000,
+      5000,
+    ];
+    const unique = [...new Set(candidates.filter((c) => c >= cents && c > 0))];
+    return unique.sort((a, b) => a - b).slice(0, 5).map((c) => c / 100);
+  }
+
+  function showChange(given) {
+    const due = orderTotal();
+    if (given === null) {
+      payChangeEl.textContent = "";
+      payChangeEl.className = "pay-change";
+      return;
+    }
+    const changeCents = Math.round(given * 100) - Math.round(due * 100);
+    if (changeCents < 0) {
+      payChangeEl.innerHTML = `Es fehlen noch <strong>${formatEuro(-changeCents / 100)}</strong>`;
+      payChangeEl.className = "pay-change pay-change--short";
+    } else {
+      payChangeEl.innerHTML = `Rückgeld <strong>${formatEuro(changeCents / 100)}</strong>`;
+      payChangeEl.className = "pay-change pay-change--ok";
+    }
+  }
+
+  function openPayDialog() {
+    const due = orderTotal();
+    payDueEl.textContent = formatEuro(due);
+    payGivenInput.value = "";
+    showChange(null);
+    payQuickEl.innerHTML = "";
+    for (const amount of suggestedPayments(due)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pay-quick-btn";
+      btn.textContent = Math.round(amount * 100) === Math.round(due * 100)
+          ? "Passend"
+          : Number.isInteger(amount)
+            ? `${amount} €`
+            : formatEuro(amount);
+      btn.addEventListener("click", () => {
+        payGivenInput.value = formatNumber(amount);
+        for (const b of payQuickEl.children) b.classList.toggle("is-selected", b === btn);
+        showChange(amount);
+      });
+      payQuickEl.appendChild(btn);
+    }
+    payDialog.showModal();
   }
 
   /**
@@ -181,8 +301,15 @@
   function changeCount(id, delta) {
     const item = items.find((i) => i.id === id);
     if (!item) return;
+    if (delta < 0 && item.count === 0) return;
     item.count = Math.max(0, item.count + delta);
+    // Die laufende Bestellung zählt mit; ein Korrektur-Minus nimmt dort nur
+    // etwas weg, wenn der Artikel auch in der Bestellung steht.
+    order[id] = Math.max(0, (order[id] || 0) + delta);
+    if (order[id] === 0) delete order[id];
+    if (delta > 0 && navigator.vibrate) navigator.vibrate(12);
     saveItems();
+    saveOrder();
     const node = itemListEl.querySelector(`[data-id="${item.id}"]`);
     if (node) fillRow(node, item);
     updateTotals();
@@ -191,7 +318,9 @@
   function removeItem(id) {
     if (!confirm("Diesen Artikel wirklich entfernen?")) return;
     items = items.filter((i) => i.id !== id);
+    delete order[id];
     saveItems();
+    saveOrder();
     render();
   }
 
@@ -212,8 +341,31 @@
   resetBtn.addEventListener("click", () => {
     if (!confirm("Alle Zähler auf 0 setzen? Die Artikel bleiben erhalten.")) return;
     for (const item of items) item.count = 0;
+    order = {};
     saveItems();
+    saveOrder();
     render();
+  });
+
+  orderPayBtn.addEventListener("click", openPayDialog);
+  orderClearBtn.addEventListener("click", clearOrder);
+
+  payGivenInput.addEventListener("input", () => {
+    for (const b of payQuickEl.children) b.classList.remove("is-selected");
+    showChange(parsePrice(payGivenInput.value));
+  });
+
+  // Enter würde den Dialog über den ersten Button („Zurück") schließen;
+  // hier soll es nur die Tastatur einklappen, damit das Rückgeld sichtbar wird.
+  payGivenInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      payGivenInput.blur();
+    }
+  });
+
+  payDialog.addEventListener("close", () => {
+    if (payDialog.returnValue === "done") clearOrder();
   });
 
   render();

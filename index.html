@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Essensverkauf – Strichliste</title>
   <link rel="icon" type="image/svg+xml" href="logo.svg" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -54,6 +54,36 @@
       <button id="reset-btn" type="button">Verkauf zurücksetzen</button>
     </section>
   </main>
+
+  <!-- Laufende Bestellung des aktuellen Kunden: erscheint nach dem ersten Tipp. -->
+  <section id="order-bar" class="order-bar" aria-label="Aktueller Kunde" hidden>
+    <div class="order-summary">
+      <span id="order-lines" class="order-lines"></span>
+      <strong id="order-total" class="order-total"></strong>
+    </div>
+    <div class="order-actions">
+      <button id="order-clear" class="order-btn order-btn--secondary" type="button">Nächster Kunde</button>
+      <button id="order-pay" class="order-btn" type="button">Bezahlen</button>
+    </div>
+  </section>
+
+  <dialog id="pay-dialog" class="pay-dialog" aria-labelledby="pay-title">
+    <form method="dialog" class="pay-form">
+      <h2 id="pay-title">Bezahlen</h2>
+      <p class="pay-due">Zu zahlen <strong id="pay-due"></strong></p>
+      <p class="pay-label">Kunde gibt:</p>
+      <div id="pay-quick" class="pay-quick"></div>
+      <label class="pay-custom">
+        <span>Anderer Betrag</span>
+        <input id="pay-given" type="text" inputmode="decimal" enterkeyhint="done" placeholder="z. B. 7,50" autocomplete="off" />
+      </label>
+      <div id="pay-change" class="pay-change" aria-live="polite"></div>
+      <div class="pay-actions">
+        <button value="cancel" class="order-btn order-btn--secondary" type="submit">Zurück</button>
+        <button id="pay-done" value="done" class="order-btn" type="submit">Fertig</button>
+      </div>
+    </form>
+  </dialog>
 
   <template id="item-template">
     <li class="item-card" data-id="">
