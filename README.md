@@ -23,6 +23,19 @@ mit und berechnet laufend die Einnahmen.
 - **Speicherung im Browser**: Alle Zähler und Artikel werden in
   `localStorage` gehalten – ein versehentliches Neuladen der Seite
   verliert keine Daten.
+- **Wechselgeld-Rechner**: Jeder Tipp auf „+" landet zusätzlich in der
+  Bestellung des aktuellen Kunden. Unten erscheint eine Leiste mit der
+  Summe; „Bezahlen" bietet typische Beträge (passend, 10 €, 20 €, 50 €)
+  zum Antippen oder ein freies Feld und zeigt das Rückgeld groß an.
+  „Fertig" bzw. „Nächster Kunde" leert die Bestellung, die Strichliste
+  bleibt natürlich stehen.
+- **Abrechnung exportieren**: Erzeugt eine CSV-Datei (je Artikel Preis,
+  Anzahl, Summe plus Gesamtzeile), die deutsches Excel direkt öffnet. Auf
+  dem Handy öffnet sich das Teilen-Menü, am Rechner ein Download.
+- **Offline**: Ein Service Worker hält alle Dateien vor; einmal geöffnet,
+  startet die App auch ohne Netz. Gibt es eine neue Version, erscheint
+  oben ein Hinweis – aktualisiert wird erst nach Antippen, nie mitten im
+  Kassieren.
 - **Zurücksetzen**: Ein Button setzt alle Zähler auf 0 zurück (Artikel
   bleiben erhalten), z. B. für den nächsten Verkaufstag.
 
@@ -66,7 +79,12 @@ bleibt, wenn das Betriebssystem es rund oder abgerundet zuschneidet.
 | `icon.svg`    | Quelle des App-Icons (Burger auf Hintergrundkachel) |
 | `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` | Aus `icon.svg` gerenderte Homescreen-Icons |
 | `manifest.webmanifest` | Web-App-Manifest (Name, Farben, Icons)    |
-| `_headers`    | Netlify: korrekter MIME-Typ für das Manifest       |
+| `sw.js`       | Service Worker für den Offline-Betrieb             |
+| `_headers`    | Netlify: MIME-Typ fürs Manifest, kein Caching von `sw.js` |
+
+**Wichtig beim Ändern:** Nach jeder Änderung an den App-Dateien in
+`sw.js` die `CACHE_VERSION` hochzählen, sonst sehen installierte Apps
+die neue Fassung nicht.
 
 ## Hosting
 

@@ -2,3 +2,8 @@
 # application/octet-stream, was Browser als Manifest ablehnen können.
 /manifest.webmanifest
   Content-Type: application/manifest+json; charset=utf-8
+
+# Den Service Worker nie aus dem HTTP-Cache liefern, sonst sehen Browser
+# neue Versionen erst nach bis zu 24 Stunden.
+/sw.js
+  Cache-Control: no-cache

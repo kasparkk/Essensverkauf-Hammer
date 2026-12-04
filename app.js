@@ -417,5 +417,53 @@
     if (payDialog.returnValue === "done") clearOrder();
   });
 
+  /**
+   * Offline-Betrieb: Service Worker registrieren und eine neue Version erst
+   * nach Zustimmung aktivieren – nie mitten in einer Bestellung neu laden.
+   */
+  function setupOffline() {
+    // Bittet den Browser, die Zählerstände nicht bei Speicherknappheit zu löschen.
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+    if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+
+    const banner = document.getElementById("update-banner");
+    const updateBtn = document.getElementById("update-btn");
+    let waitingWorker = null;
+
+    const offerUpdate = (worker) => {
+      waitingWorker = worker;
+      banner.hidden = false;
+    };
+
+    updateBtn.addEventListener("click", () => {
+      if (waitingWorker) waitingWorker.postMessage("skip-waiting");
+    });
+
+    // Nur neu laden, wenn ein Update aktiv wurde, nicht beim allerersten Start.
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || reloading) return;
+      reloading = true;
+      location.reload();
+    });
+
+    navigator.serviceWorker
+      .register("sw.js")
+      .then((registration) => {
+        if (registration.waiting && navigator.serviceWorker.controller) offerUpdate(registration.waiting);
+        registration.addEventListener("updatefound", () => {
+          const worker = registration.installing;
+          if (!worker) return;
+          worker.addEventListener("statechange", () => {
+            if (worker.state === "installed" && navigator.serviceWorker.controller) offerUpdate(worker);
+          });
+        });
+      })
+      .catch((error) => console.warn("Offline-Modus nicht verfügbar:", error));
+  }
+
   render();
+  setupOffline();
 })();
