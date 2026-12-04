@@ -246,11 +246,34 @@ main {
   cursor: pointer;
 }
 
+.export-zone,
 .danger-zone {
   text-align: center;
 }
 
+.export-zone {
+  margin-bottom: 1rem;
+}
+
+#export-btn {
+  min-height: 48px;
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--color-primary);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-primary-dark);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#export-btn:active {
+  background: var(--color-primary);
+  color: #fff;
+}
+
 #reset-btn {
+  min-height: 48px;
   background: transparent;
   border: 1px solid var(--color-danger);
   color: var(--color-danger);

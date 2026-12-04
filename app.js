@@ -10,6 +10,7 @@
   const nameInput = document.getElementById("item-name");
   const priceInput = document.getElementById("item-price");
   const resetBtn = document.getElementById("reset-btn");
+  const exportBtn = document.getElementById("export-btn");
   const totalCountEl = document.getElementById("total-count");
   const totalRevenueEl = document.getElementById("total-revenue");
   const orderBarEl = document.getElementById("order-bar");
@@ -336,6 +337,54 @@
 
     addItemForm.reset();
     nameInput.focus();
+  });
+
+  /**
+   * Abrechnung im Format, das deutsches Excel ohne Nachfragen öffnet:
+   * Semikolon als Trenner, Dezimalkomma, UTF-8 mit BOM für die Umlaute.
+   */
+  function buildCsv() {
+    const cell = (text) => `"${String(text).replace(/"/g, '""')}"`;
+    const rows = [["Artikel", "Preis (€)", "Anzahl", "Summe (€)"]];
+    let totalCount = 0;
+    let totalRevenue = 0;
+    for (const item of items) {
+      totalCount += item.count;
+      totalRevenue += item.price * item.count;
+      rows.push([item.name, formatNumber(item.price), item.count, formatNumber(item.price * item.count)]);
+    }
+    rows.push(["Gesamt", "", totalCount, formatNumber(totalRevenue)]);
+    return "\uFEFF" + rows.map((r) => r.map(cell).join(";")).join("\r\n") + "\r\n";
+  }
+
+  async function exportCsv() {
+    // Lokales Datum (nicht UTC), sonst steht abends nach 23 Uhr der Folgetag im Namen.
+    const date = new Date().toLocaleDateString("sv-SE");
+    const fileName = `essensverkauf-${date}.csv`;
+    const file = new File([buildCsv()], fileName, { type: "text/csv;charset=utf-8" });
+
+    // Auf dem Handy direkt ins Teilen-Menü (Mail, Messenger, Dateien).
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Essensverkauf " + date });
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        // Teilen ging schief: unten normal herunterladen.
+      }
+    }
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  exportBtn.addEventListener("click", () => {
+    exportCsv().catch((error) => alert("Export fehlgeschlagen: " + error.message));
   });
 
   resetBtn.addEventListener("click", () => {
